@@ -1,0 +1,32 @@
+[package]
+name = "offline"
+version = "1.2.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.29"
+flate2 = "1"
+qrcode = { version = "0.14", default-features = false }
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+flate2 = "1"
+
+[dependencies.windows]
+version = "0.58"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Input",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
