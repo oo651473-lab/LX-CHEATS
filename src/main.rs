@@ -106,16 +106,16 @@ impl OptimizePreset {
         *s = self.default_settings();
     }
 }
-const BG: egui::Color32 = egui::Color32::from_rgb(13, 16, 20);        // #0d1014
-const CARD: egui::Color32 = egui::Color32::from_rgb(21, 26, 33);      // #151a21
-const CARD_HOVER: egui::Color32 = egui::Color32::from_rgb(26, 32, 42);// #1a202a
-const BORDER: egui::Color32 = egui::Color32::from_rgb(35, 42, 53);    // #232a35
-const YELLOW: egui::Color32 = egui::Color32::from_rgb(255, 212, 0);   // #ffd400
+const BG: egui::Color32 = egui::Color32::from_rgb(9, 12, 18);          // #090c12
+const CARD: egui::Color32 = egui::Color32::from_rgb(16, 22, 34);      // #101622
+const CARD_HOVER: egui::Color32 = egui::Color32::from_rgb(22, 32, 51);// #162033
+const BORDER: egui::Color32 = egui::Color32::from_rgb(30, 49, 77);    // #1e314d
+const YELLOW: egui::Color32 = egui::Color32::from_rgb(0, 174, 255);   // #00aeff (LX Electric Blue)
 const GREEN: egui::Color32 = egui::Color32::from_rgb(61, 220, 132);   // #3ddc84
 const CYAN: egui::Color32 = egui::Color32::from_rgb(56, 189, 248);    // #38bdf8
-const TEXT: egui::Color32 = egui::Color32::from_rgb(240, 243, 248);   // #f0f3f8
-const MUTED: egui::Color32 = egui::Color32::from_rgb(156, 168, 184);  // #9ca8b8
-const BLUE_TAB: egui::Color32 = egui::Color32::from_rgb(28, 43, 69);  // #1c2b45
+const TEXT: egui::Color32 = egui::Color32::from_rgb(244, 248, 255);   // #f4f8ff (Crisp White)
+const MUTED: egui::Color32 = egui::Color32::from_rgb(156, 175, 200);  // #9cafc8
+const BLUE_TAB: egui::Color32 = egui::Color32::from_rgb(20, 42, 74);  // #142a4a
 
 #[derive(Clone, Serialize, Deserialize)]
 struct AppSettings {
@@ -251,33 +251,26 @@ fn apply_theme(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
+fn decode_zlib_rgba(bytes: &[u8]) -> Vec<u8> {
+    use std::io::Read;
+    let mut dec = flate2::read::ZlibDecoder::new(bytes);
+    let mut out = Vec::new();
+    let _ = dec.read_to_end(&mut out);
+    out
+}
+
 fn make_app_icon() -> egui::IconData {
-    let size = 32usize;
-    let mut rgba = vec![0u8; size * size * 4];
-    let c = (size as f32 - 1.0) / 2.0;
-    for y in 0..size {
-        for x in 0..size {
-            let dx = x as f32 - c;
-            let dy = y as f32 - c;
-            let r = (dx * dx + dy * dy).sqrt();
-            let idx = (y * size + x) * 4;
-            if (7.0..=14.5).contains(&r) {
-                // Yellow ring #ffd400
-                rgba[idx] = 255;
-                rgba[idx + 1] = 212;
-                rgba[idx + 2] = 0;
-                rgba[idx + 3] = 255;
-            } else if r < 7.0 {
-                // Dark center #0d1014
-                rgba[idx] = 13;
-                rgba[idx + 1] = 16;
-                rgba[idx + 2] = 20;
-                rgba[idx + 3] = 255;
-            }
-        }
+    let size = 64usize;
+    let rgba = decode_zlib_rgba(include_bytes!("../assets/icon_64.zlib"));
+    if rgba.len() == size * size * 4 {
+        return egui::IconData {
+            rgba,
+            width: size as u32,
+            height: size as u32,
+        };
     }
     egui::IconData {
-        rgba,
+        rgba: vec![0u8; size * size * 4],
         width: size as u32,
         height: size as u32,
     }
@@ -411,6 +404,7 @@ struct OfflineApp {
     encoders: Vec<String>,
     async_encoders: Arc<Mutex<Option<Vec<String>>>>,
     async_boost: Arc<Mutex<Option<String>>>,
+    logo_tex: Option<egui::TextureHandle>,
 }
 
 impl OfflineApp {
@@ -475,6 +469,7 @@ impl OfflineApp {
             encoders: vec![],
             async_encoders: Arc::new(Mutex::new(None)),
             async_boost: Arc::new(Mutex::new(None)),
+            logo_tex: None,
         }
     }
 
@@ -825,12 +820,31 @@ impl eframe::App for OfflineApp {
         };
         ctx.request_repaint_after(interval);
 
+        if self.logo_tex.is_none() {
+            let rgba = decode_zlib_rgba(include_bytes!("../assets/logo_128.zlib"));
+            if rgba.len() == 128 * 128 * 4 {
+                let img = egui::ColorImage::from_rgba_unmultiplied([128, 128], &rgba);
+                self.logo_tex = Some(ctx.load_texture("lx_cheats_logo", img, egui::TextureOptions::LINEAR));
+            }
+        }
+
         egui::TopBottomPanel::top("header")
             .frame(egui::Frame::none().fill(CARD).stroke(egui::Stroke::new(1.0_f32, BORDER)).inner_margin(egui::Margin::symmetric(20.0, 10.0)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("LX CHEATS").strong().size(18.0).color(egui::Color32::from_rgb(239, 68, 68)));
-                    pill_badge(ui, "USB Gaming Control", MUTED, CARD_HOVER);
+                    if let Some(ref tex) = self.logo_tex {
+                        ui.add(
+                            egui::Image::new(tex)
+                                .fit_to_exact_size(egui::vec2(34.0, 34.0))
+                                .rounding(8.0),
+                        );
+                    }
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        ui.label(egui::RichText::new("LX").strong().size(19.0).color(TEXT));
+                        ui.label(egui::RichText::new("CHEATS").strong().size(19.0).color(YELLOW));
+                    });
+                    pill_badge(ui, "PC2Phone · Optimized", CYAN, BLUE_TAB);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("⚙ Settings").clicked() {
                             self.show_settings = !self.show_settings;

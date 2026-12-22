@@ -49,21 +49,19 @@ fn make_ico_bytes() -> Vec<u8> {
     ico.extend_from_slice(&((pixel_bytes + mask_bytes) as u32).to_le_bytes());
     ico.extend_from_slice(&[0u8; 16]);
 
-    // BGRA pixels bottom-up
-    let c = (size as f32 - 1.0) / 2.0;
-    for row in (0..size).rev() {
-        for col in 0..size {
-            let dx = col as f32 - c;
-            let dy = row as f32 - c;
-            let r = (dx * dx + dy * dy).sqrt();
-            if (7.0..=14.5).contains(&r) {
-                ico.extend_from_slice(&[0, 212, 255, 255]); // #FFD400 BGRA
-            } else if r < 7.0 {
-                ico.extend_from_slice(&[20, 16, 13, 255]); // #0D1014 BGRA
-            } else {
-                ico.extend_from_slice(&[0, 0, 0, 0]);
+    // BGRA pixels bottom-up from LX CHEATS 32x32 logo
+    let mut dec = ZlibDecoder::new(&include_bytes!("../assets/icon_32.zlib")[..]);
+    let mut rgba = Vec::with_capacity(pixel_bytes);
+    let _ = dec.read_to_end(&mut rgba);
+    if rgba.len() == pixel_bytes {
+        for row in (0..size).rev() {
+            for col in 0..size {
+                let idx = (row * size + col) * 4;
+                ico.extend_from_slice(&[rgba[idx + 2], rgba[idx + 1], rgba[idx], rgba[idx + 3]]);
             }
         }
+    } else {
+        ico.extend_from_slice(&vec![0u8; pixel_bytes]);
     }
     // AND mask (all 0 since alpha channel handles transparency)
     ico.extend_from_slice(&vec![0u8; mask_bytes]);
